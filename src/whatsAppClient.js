@@ -1,5 +1,11 @@
 import fs from "node:fs";
-import makeWASocket, { DisconnectReason, jidNormalizedUser, useMultiFileAuthState } from "baileys";
+import makeWASocket, {
+    DisconnectReason,
+    fetchLatestBaileysVersion,
+    fetchLatestWaWebVersion,
+    jidNormalizedUser,
+    useMultiFileAuthState
+} from "baileys";
 import qrcode from "qrcode-terminal";
 import { logger } from "./logger.js";
 
@@ -43,23 +49,47 @@ export async function startWhatsAppClient({ phoneNumber, onMessage, authStateDir
         qrcode.generate(qr, { small: true });
     }
 
+    // Ambil versi WhatsApp Web terbaru agar tidak ditolak server (statusCode=405)
+    async function resolveWaVersion() {
+        try {
+            const { version } = await fetchLatestWaWebVersion();
+            return version;
+        } catch {
+            try {
+                const { version } = await fetchLatestBaileysVersion();
+                return version;
+            } catch {
+                return undefined;
+            }
+        }
+    }
+
     // Buat koneksi, diulang saat terputus
-    function connect() {
-        socket = makeWASocket({ auth: state, logger: silentBaileysLogger });
-        // Kode pairing cukup diminta sekali
+    async function connect() {
+        const version = await resolveWaVersion();
+        const currentSocket = makeWASocket({
+            auth: state,
+            logger: silentBaileysLogger,
+            ...(version ? { version } : {})
+        });
+        socket = currentSocket;
+
+        // Kode pairing cukup diminta sekali per koneksi
         let isPairingCodeRequested = false;
+        let pairingTimer = null;
 
-        socket.ev.on("creds.update", saveCreds);
+        currentSocket.ev.on("creds.update", saveCreds);
 
-        socket.ev.on("connection.update", async ({ connection, lastDisconnect, qr }) => {
+        currentSocket.ev.on("connection.update", async ({ connection, lastDisconnect, qr }) => {
             if (qr && !phoneNumber) {
                 showQrCode(qr);
             }
 
-            if (phoneNumber && !isPairingCodeRequested && !socket.authState.creds.registered) {
+            if (phoneNumber && !isPairingCodeRequested && !currentSocket.authState.creds.registered) {
                 isPairingCodeRequested = true;
                 // Tunggu 3 detik agar socket stabil sebelum meminta kode pairing
-                setTimeout(async () => {
+                pairingTimer = setTimeout(async () => {
+                    if (socket !== currentSocket) return;
                     await requestPairingCode();
                 }, 3000);
             }
@@ -71,6 +101,11 @@ export async function startWhatsAppClient({ phoneNumber, onMessage, authStateDir
 
             if (connection !== "close") {
                 return;
+            }
+
+            if (pairingTimer) {
+                clearTimeout(pairingTimer);
+                pairingTimer = null;
             }
 
             const statusCode = lastDisconnect?.error?.output?.statusCode;
@@ -87,23 +122,25 @@ export async function startWhatsAppClient({ phoneNumber, onMessage, authStateDir
             }
 
             // Termasuk restart setelah scan QR pertama
-            logger.warn(`Koneksi WhatsApp terputus (statusCode=${statusCode}), menyambung ulang`);
-            connect();
+            logger.warn(`Koneksi WhatsApp terputus (statusCode=${statusCode}), menyambung ulang dalam 3 detik`);
+            setTimeout(() => {
+                connect().catch((err) => logger.error(`Gagal menyambung ulang: ${err.message}`));
+            }, 3000);
         });
 
-        socket.ev.on("messages.upsert", async ({ messages, type }) => {
+        currentSocket.ev.on("messages.upsert", async ({ messages, type }) => {
             // Hanya proses pesan baru
             if (type !== "notify") {
                 return;
             }
 
             // ID bot: nomor HP dan LID
-            const botJids = [socket.user?.id, socket.user?.lid].filter(Boolean).map(jidNormalizedUser);
+            const botJids = [currentSocket.user?.id, currentSocket.user?.lid].filter(Boolean).map(jidNormalizedUser);
             for (const rawMessage of messages) {
                 await onMessage(rawMessage, { sendReply, botJids });
             }
         });
     }
 
-    connect();
+    await connect();
 }
