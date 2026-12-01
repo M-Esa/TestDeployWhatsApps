@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import makeWASocket, {
+    Browsers,
     DisconnectReason,
     fetchLatestBaileysVersion,
     fetchLatestWaWebVersion,
@@ -53,12 +54,15 @@ export async function startWhatsAppClient({ phoneNumber, onMessage, authStateDir
     async function resolveWaVersion() {
         try {
             const { version } = await fetchLatestWaWebVersion();
+            logger.info(`Menggunakan WA Web v${version.join(".")}`);
             return version;
         } catch {
             try {
                 const { version } = await fetchLatestBaileysVersion();
+                logger.info(`Menggunakan Baileys WA v${version.join(".")}`);
                 return version;
             } catch {
+                logger.warn("Gagal mengambil versi WA Web terbaru, menggunakan versi bawaan");
                 return undefined;
             }
         }
@@ -70,6 +74,7 @@ export async function startWhatsAppClient({ phoneNumber, onMessage, authStateDir
         const currentSocket = makeWASocket({
             auth: state,
             logger: silentBaileysLogger,
+            browser: Browsers.ubuntu("Chrome"),
             ...(version ? { version } : {})
         });
         socket = currentSocket;

@@ -16,7 +16,7 @@
   "dependencies": {
     "@google/genai": "^2.29.1",
     "@googleapis/sheets": "^18.0.1",
-    "baileys": "^7.0.0-rc14",
+    "baileys": "^7.0.0",
     "qrcode-terminal": "^0.12.0"
   }
 }
