@@ -58,6 +58,19 @@ export function loadConfig(env = process.env) {
         .map((num) => num.replace(/\D/g, "").replace(/^0/, "62").trim())
         .filter(Boolean);
 
+    const defaultModels = [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-2.5-flash-lite",
+        "gemini-3.8-flash"
+    ];
+    const rawModels = env.GEMINI_MODELS?.trim() || env.GEMINI_MODEL?.trim() || "";
+    const parsedModels = rawModels
+        .split(",")
+        .map((m) => m.trim())
+        .filter(Boolean);
+    const geminiModels = parsedModels.length > 0 ? parsedModels : defaultModels;
+
     return {
         spreadsheetId,
         tasksSheetName,
@@ -66,7 +79,8 @@ export function loadConfig(env = process.env) {
         googleCredentials,
         authStateDir: env.AUTH_STATE_DIR?.trim() || "auth_info",
         geminiApiKey: env.GEMINI_API_KEY?.trim() || null,
-        geminiModel: env.GEMINI_MODEL?.trim() || "gemini-3.1-flash-lite",
+        geminiModel: geminiModels[0],
+        geminiModels,
         whatsAppPhoneNumber
     };
 }

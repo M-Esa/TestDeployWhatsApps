@@ -51,3 +51,18 @@ test("loadConfig memvalidasi format WHATSAPP_PHONE_NUMBER hanya angka", () => {
         /WHATSAPP_PHONE_NUMBER/
     );
 });
+
+test("loadConfig membaca daftar GEMINI_MODELS dan tetap kompatibel dengan GEMINI_MODEL", () => {
+    const multi = loadConfig({
+        ...VALID_ENV,
+        GEMINI_MODELS: "gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash-lite"
+    });
+    assert.deepEqual(multi.geminiModels, ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"]);
+    assert.equal(multi.geminiModel, "gemini-3.5-flash-lite");
+
+    const single = loadConfig({
+        ...VALID_ENV,
+        GEMINI_MODEL: "gemini-2.5-flash-lite"
+    });
+    assert.deepEqual(single.geminiModels, ["gemini-2.5-flash-lite"]);
+});

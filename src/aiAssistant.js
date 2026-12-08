@@ -187,14 +187,21 @@ function filterTasks(tasks, filters = {}) {
 }
 
 const FALLBACK_MODELS = [
+    "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
-    "gemini-3.8-flash",
-    "gemini-3.5-flash"
+    "gemini-2.5-flash-lite",
+    "gemini-3.8-flash"
 ];
 
 // Panggil model dengan mekanisme fallback otomatis jika server Google 503/sibuk
-async function generateWithFallback(ai, contents, config, primaryModel) {
-    const modelsToTry = [primaryModel, ...FALLBACK_MODELS.filter((m) => m !== primaryModel)];
+async function generateWithFallback(ai, contents, config, preferredModels) {
+    const primaryList = Array.isArray(preferredModels)
+        ? preferredModels.filter(Boolean)
+        : [preferredModels].filter(Boolean);
+    const modelsToTry = [
+        ...primaryList,
+        ...FALLBACK_MODELS.filter((m) => !primaryList.includes(m))
+    ];
     let lastError = null;
 
     for (const model of modelsToTry) {
@@ -224,8 +231,9 @@ export function clearChatSession(sessionId) {
 }
 
 // Asisten AI Gemini yang serba bisa dengan memori percakapan
-export function createAiAssistant({ apiKey, model = "gemini-3.1-flash-lite", taskRepository }) {
+export function createAiAssistant({ apiKey, model = "gemini-3.5-flash-lite", models, taskRepository }) {
     const ai = new GoogleGenAI({ apiKey });
+    const configuredModels = Array.isArray(models) && models.length > 0 ? models : [model];
 
     async function ask(question, options = {}) {
         const opts = typeof options === "string" ? { receivedAt: options } : options;
@@ -258,7 +266,7 @@ export function createAiAssistant({ apiKey, model = "gemini-3.1-flash-lite", tas
         let finalText = null;
 
         for (let step = 0; step < MAX_STEPS; step++) {
-            const response = await generateWithFallback(ai, contents, config, model);
+            const response = await generateWithFallback(ai, contents, config, configuredModels);
             const calls = response.functionCalls ?? [];
 
             if (calls.length === 0) {

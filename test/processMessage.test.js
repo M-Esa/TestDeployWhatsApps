@@ -210,3 +210,32 @@ test("mengabaikan pesan grup jika tidak diawali slash dan tidak mention bot", as
     assert.equal(status, PROCESSING_STATUS.IGNORED);
     assert.equal(replySent, false);
 });
+
+test("mengabaikan chat pribadi dan grup lain jika ALLOWED_GROUP_IDS diisi", async () => {
+    const taskRepository = createMockRepository();
+    let replySent = false;
+    const sendReply = async () => { replySent = true; };
+    const allowedGroupIds = ["120363150181031961@g.us"];
+
+    const privateStatus = await processMessage(
+        createBaseMessage("/list", false),
+        { allowedGroupIds, taskRepository, sendReply }
+    );
+    assert.equal(privateStatus, PROCESSING_STATUS.IGNORED);
+
+    const otherGroupStatus = await processMessage(
+        createBaseMessage("/list", true),
+        { allowedGroupIds, taskRepository, sendReply }
+    );
+    assert.equal(otherGroupStatus, PROCESSING_STATUS.IGNORED);
+    assert.equal(replySent, false);
+
+    const allowedMsg = {
+        ...createBaseMessage("/list", true),
+        chatId: "120363150181031961@g.us",
+        groupId: "120363150181031961@g.us"
+    };
+    const allowedStatus = await processMessage(allowedMsg, { allowedGroupIds, taskRepository, sendReply });
+    assert.equal(allowedStatus, PROCESSING_STATUS.PROCESSED);
+    assert.equal(replySent, true);
+});

@@ -37,10 +37,16 @@ export async function processMessage(message, {
 }) {
     const { messageId, chatId, groupId, isGroup, senderName, senderPhone, messageText, mentionedJids } = message;
 
-    // Filter grup jika ALLOWED_GROUP_IDS ditentukan
-    if (isGroup && allowedGroupIds.length > 0 && !allowedGroupIds.includes(groupId)) {
-        logger.info(`Pesan grup diabaikan karena grup belum diizinkan: groupId=${groupId}`);
-        return PROCESSING_STATUS.IGNORED;
+    // Jika ALLOWED_GROUP_IDS diisi, bot hanya aktif di grup yang diizinkan (abaikan chat pribadi dan grup lain)
+    if (allowedGroupIds.length > 0) {
+        if (!isGroup) {
+            logger.info(`Pesan chat pribadi diabaikan karena bot hanya aktif di grup yang diizinkan: sender=${senderPhone}`);
+            return PROCESSING_STATUS.IGNORED;
+        }
+        if (!allowedGroupIds.includes(groupId)) {
+            logger.info(`Pesan grup diabaikan karena grup belum diizinkan: groupId=${groupId}`);
+            return PROCESSING_STATUS.IGNORED;
+        }
     }
 
     const mentionsBot = mentionedJids?.some((jid) => botJids.includes(jid));

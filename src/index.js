@@ -27,7 +27,7 @@ async function main() {
     });
 
     const taskRepository = createTaskRepository(config);
-    const aiAssistant = config.geminiApiKey ? createAiAssistant({ apiKey: config.geminiApiKey, model: config.geminiModel, taskRepository }) : null;
+    const aiAssistant = config.geminiApiKey ? createAiAssistant({ apiKey: config.geminiApiKey, models: config.geminiModels, taskRepository }) : null;
 
     if (config.allowedGroupIds.length === 0) {
         logger.info("ALLOWED_GROUP_IDS kosong: Bot dapat digunakan di semua grup dan chat pribadi.");
